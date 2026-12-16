@@ -24,6 +24,38 @@ def stamp(t):
         return None
     return int(dt.datetime.fromisoformat(t.replace('Z', '+00:00')).timestamp())
 
+def claude_reset(window, updated):
+    import re
+    from zoneinfo import ZoneInfo
+    text = (window.get('resetDescription') or '').split('·')[0].strip()
+    match = re.fullmatch(
+        r'Resets?\s+(?:([a-z]+)\s+(\d{1,2})(?:\s+at|,)?\s+)?'
+        r'(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\s*\(([^)]+)\)', text, re.I)
+    if not match:
+        return None
+    month, day, hour, minute, period, zone = match.groups()
+    try:
+        now = dt.datetime.fromtimestamp(updated, ZoneInfo(zone))
+        hour = int(hour)
+        if period:
+            if not 1 <= hour <= 12:
+                return None
+            hour = hour % 12 + (12 if period.lower() == 'pm' else 0)
+        target = now.replace(hour=hour, minute=int(minute or 0), second=0, microsecond=0)
+        if month:
+            m = 'jan feb mar apr may jun jul aug sep oct nov dec'.split().index(month[:3].lower()) + 1
+            year = now.year + (m < now.month)
+            target = target.replace(year=year, month=m, day=int(day))
+        elif target < now:
+            target += dt.timedelta(days=1)
+        delta = target.timestamp() - updated
+        if 0 <= delta <= window['windowMinutes'] * 60 + 300:
+            return int(target.timestamp())
+    except (ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
 def collect(p):
     try:
         cmd = [os.getenv('CODEXBAR_BIN', 'codexbar'), 'usage', '--provider', p, '--json']
@@ -49,7 +81,10 @@ def collect(p):
             key = {300: 'h', 10080: 'w', 43200: 'm', 44640: 'm', 40320: 'm', 41760: 'm'}.get(dur)
             if not key:
                 return
-            rows.setdefault(idx, {'at': updated, 'stale': False})[key] = [round(v, 6), stamp(w.get('resetsAt'))]
+            reset = stamp(w.get('resetsAt'))
+            if not reset and p == 'claude':
+                reset = claude_reset(w, updated)
+            rows.setdefault(idx, {'at': updated, 'stale': False})[key] = [round(v, 6), reset]
         if p in ('antigravity', 'doubao'):
             for extra in u.get('extraRateWindows') or []:
                 key = extra.get('id', '')

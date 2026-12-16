@@ -62,7 +62,7 @@ function clock(t) {
     pad = (n) => String(n).padStart(2, "0");
   return pad(d.getHours()) + ":" + pad(d.getMinutes());
 }
-function remaining(t) {
+function remaining(t, windowKey) {
   const seconds = t - now;
   if (seconds <= 0) return "待更新";
   if (seconds < 60) return "in <1m";
@@ -70,6 +70,10 @@ function remaining(t) {
   const hours = Math.floor(seconds / 3600),
     days = Math.floor(hours / 24),
     h = hours % 24;
+  if (windowKey === "h") {
+    const minutes = Math.floor((seconds % 3600) / 60);
+    return `in ${hours}h ${minutes}m`;
+  }
   if (!days) return "in " + hours + "h";
   return "in " + days + "d" + (h ? " " + h + "h" : "");
 }
@@ -156,7 +160,7 @@ if (!rows) {
       if (big) {
         box(x - 57, y + 16, 57, 2, track);
         box(x - 57, y + 16, (57 * Math.min(100, v)) / 100, 2, col);
-        if (t) label(remaining(t), x - 70, y + 20, 70, 9.2, soft, false, true);
+        if (t) label(remaining(t, k), x - 70, y + 20, 70, 9.2, soft, false, true);
       }
     });
   });

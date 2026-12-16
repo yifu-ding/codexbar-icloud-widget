@@ -8,6 +8,21 @@ import sys
 import tempfile
 
 
+def test_claude_reset():
+    from sync import claude_reset, stamp
+
+    updated = stamp("2026-12-31T21:00:00+08:00")
+    for description, duration, expected in [
+        ("10:40pm", 300, "2026-12-31T22:40:00+08:00"),
+        ("12am", 300, "2027-01-01T00:00:00+08:00"),
+        ("Jan 2 at 4pm", 10080, "2027-01-02T16:00:00+08:00"),
+        ("unknown", 300, None),
+    ]:
+        window = dict(windowMinutes=duration,
+                      resetDescription=f"Resets {description} (Asia/Shanghai) · test")
+        assert claude_reset(window, updated) == stamp(expected)
+
+
 def test():
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -46,4 +61,5 @@ echo '[{"provider":"'"$3"'","account":"private-test-value","usage":{"primary":{"
 
 
 if __name__ == "__main__":
+    test_claude_reset()
     test()

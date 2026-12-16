@@ -2,7 +2,11 @@ const fs = require("fs"),
   assert = require("assert"),
   raw = JSON.stringify({
     at: Date.now() / 1000,
-    rows: Array(7).fill({ h: [99.99, Date.now() / 1000 + 191000] }),
+    rows: Array(7).fill({
+      h: [99.99, Date.now() / 1000 + 13350],
+      w: [20, Date.now() / 1000 + 191000],
+      m: [10, Date.now() / 1000 + 13350],
+    }),
   });
 const AsyncFunction = (async () => {}).constructor,
   code = fs.readFileSync("AI Usage.js", "utf8");
@@ -70,7 +74,11 @@ global.DrawContext = class {
     rendered = [];
     await new AsyncFunction(code)();
     assert(rendered.includes(f == "empty" ? "等待 iCloud 同步" : ">99.9%"));
-    if (f == "large" || f == "app") assert(rendered.includes("in 2d 5h"));
+    if (f == "large" || f == "app") {
+      assert(rendered.includes("in 3h 42m"));
+      assert(rendered.includes("in 2d 5h"));
+      assert(rendered.includes("in 3h"));
+    }
     console.log(f, "pass", rendered.length);
   }
 })();
