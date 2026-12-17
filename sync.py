@@ -85,6 +85,8 @@ def collect(p):
             if not reset and p == 'claude':
                 reset = claude_reset(w, updated)
             rows.setdefault(idx, {'at': updated, 'stale': False})[key] = [round(v, 6), reset]
+            if key == 'm':
+                rows[idx]['monthMinutes'] = dur
         if p in ('antigravity', 'doubao'):
             for extra in u.get('extraRateWindows') or []:
                 key = extra.get('id', '')

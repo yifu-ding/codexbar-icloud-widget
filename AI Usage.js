@@ -85,8 +85,16 @@ function pct(x) {
       : Number(x.toFixed(1)) + "%";
 }
 const now = Date.now() / 1000;
-function tint(v) {
-  return v >= 90 ? red : v >= 70 ? amber : mint;
+function tint(row, key) {
+  const [used, reset] = row[key];
+  const minutes = { h: 300, w: 10080, m: row.monthMinutes }[key];
+  // Use the sample time so an offline snapshot cannot look safer as it ages.
+  const elapsed = 1 - (reset - row.at) / (minutes * 60);
+  if (!reset || reset <= now || !(elapsed >= 0 && elapsed < 1))
+    return used >= 90 ? red : used >= 70 ? amber : mint;
+  // Bound startup noise in the first 5% of a window.
+  const projected = used / Math.max(0.05, elapsed);
+  return projected >= 100 ? red : projected >= 85 ? amber : mint;
 }
 const columns = ["h", "w", "m"],
   titles = ["5 小时", "7 天", "月额度"];
@@ -115,13 +123,13 @@ if (!rows) {
       y - 2,
       74,
       13,
-      a ? tint(a[0]) : track,
+      a ? tint(r, k) : track,
       true,
       true,
     );
     if (a) {
       box(11, y + 16, 128, 2, track);
-      box(11, y + 16, (128 * Math.min(a[0], 100)) / 100, 2, tint(a[0]));
+      box(11, y + 16, (128 * Math.min(a[0], 100)) / 100, 2, tint(r, k));
     }
   });
   label("已用  " + (r.at ? clock(r.at) : "等待刷新"), 11, 124, 130, 10, soft);
@@ -155,7 +163,7 @@ if (!rows) {
         return;
       }
       const [v, t] = a,
-        col = tint(v);
+        col = tint(r, k);
       label(pct(v), x - 69, y, 69, big ? 12 : 10.7, col, true, true);
       if (big) {
         box(x - 57, y + 16, 57, 2, track);
@@ -165,7 +173,7 @@ if (!rows) {
     });
   });
   if (big)
-    label("百分比为已用额度  ·  下方为重置倒计时", 12, 317, 296, 9, soft);
+    label("长度为已用额度  ·  颜色按重置前预计用量", 12, 317, 296, 9, soft);
 }
 let view = widget.addImage(c.getImage());
 view.centerAlignImage();

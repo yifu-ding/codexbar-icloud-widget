@@ -82,3 +82,25 @@ global.DrawContext = class {
     console.log(f, "pass", rendered.length);
   }
 })();
+
+// Exercise the widget's color thresholds with a fixed sample time.
+const sample = 1700000000;
+const tint = new Function(
+  "now", "mint", "amber", "red",
+  code.slice(code.indexOf("function tint("), code.indexOf("const columns")) +
+    "\nreturn tint;"
+)(sample + 60, "green", "yellow", "red");
+for (const [used, remaining, expected] of [
+  [42, 9000, "green"],
+  [42.5, 9000, "yellow"],
+  [50, 9000, "red"],
+  [1, 17999, "green"],
+  [70, 0, "yellow"],
+  [90, 30, "red"],
+]) {
+  assert.strictEqual(tint({ at: sample, h: [used, sample + remaining] }, "h"), expected);
+}
+assert.strictEqual(tint({ at: sample, w: [75, null] }, "w"), "yellow");
+const monthly = { at: sample, m: [70, sample + 3600] };
+assert.strictEqual(tint(monthly, "m"), "yellow");
+assert.strictEqual(tint({ ...monthly, monthMinutes: 44640 }, "m"), "green");

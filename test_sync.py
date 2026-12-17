@@ -53,6 +53,8 @@ echo '[{"provider":"'"$3"'","account":"private-test-value","usage":{"primary":{"
         raw = (docs / "ai-usage-v1.json").read_text()
         assert "private-test-value" not in raw
         rows = json.loads(raw)["rows"]
+        assert rows[6]["monthMinutes"] == 43200
+        assert "monthMinutes" not in rows[0]
         assert len(rows) == 7 and rows[0]["h"] == [24, None] and rows[6]["m"] == [42, None]
         package = json.loads((drive / "AI Usage/AI Usage.scriptable").read_text())
         assert package["script"] == (docs / "AI Usage.js").read_text()
