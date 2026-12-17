@@ -85,16 +85,19 @@ function pct(x) {
       : Number(x.toFixed(1)) + "%";
 }
 const now = Date.now() / 1000;
-function tint(row, key) {
+function usageStyle(row, key) {
   const [used, reset] = row[key];
   const minutes = { h: 300, w: 10080, m: row.monthMinutes }[key];
   // Use the sample time so an offline snapshot cannot look safer as it ages.
   const elapsed = 1 - (reset - row.at) / (minutes * 60);
   if (!reset || reset <= now || !(elapsed >= 0 && elapsed < 1))
-    return used >= 90 ? red : used >= 70 ? amber : mint;
+    return { col: used >= 90 ? red : used >= 70 ? amber : mint, mark: "" };
   // Bound startup noise in the first 5% of a window.
   const projected = used / Math.max(0.05, elapsed);
-  return projected >= 100 ? red : projected >= 85 ? amber : mint;
+  const col = projected > 120 ? red : projected >= 80 ? amber : mint;
+  const mark = col !== amber || Math.abs(projected - 100) < 1e-8
+    ? "" : projected > 100 ? "⁺" : "⁻";
+  return { col, mark };
 }
 const columns = ["h", "w", "m"],
   titles = ["5 小时", "7 天", "月额度"];
@@ -116,20 +119,21 @@ if (!rows) {
   columns.forEach((k, j) => {
     const y = 38 + j * 27,
       a = r[k];
+    const { col, mark } = a ? usageStyle(r, k) : { col: track, mark: "" };
     label(titles[j], 11, y, 52, 11, soft);
     label(
-      a ? pct(a[0]) : "—",
+      a ? pct(a[0]) + mark : "—",
       65,
       y - 2,
       74,
       13,
-      a ? tint(r, k) : track,
+      col,
       true,
       true,
     );
     if (a) {
       box(11, y + 16, 128, 2, track);
-      box(11, y + 16, (128 * Math.min(a[0], 100)) / 100, 2, tint(r, k));
+      box(11, y + 16, (128 * Math.min(a[0], 100)) / 100, 2, col);
     }
   });
   label("已用  " + (r.at ? clock(r.at) : "等待刷新"), 11, 124, 130, 10, soft);
@@ -163,8 +167,8 @@ if (!rows) {
         return;
       }
       const [v, t] = a,
-        col = tint(r, k);
-      label(pct(v), x - 69, y, 69, big ? 12 : 10.7, col, true, true);
+        { col, mark } = usageStyle(r, k);
+      label(pct(v) + mark, x - 69, y, 69, big ? 12 : 10.7, col, true, true);
       if (big) {
         box(x - 57, y + 16, 57, 2, track);
         box(x - 57, y + 16, (57 * Math.min(100, v)) / 100, 2, col);

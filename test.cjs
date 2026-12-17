@@ -3,9 +3,11 @@ const fs = require("fs"),
   raw = JSON.stringify({
     at: Date.now() / 1000,
     rows: Array(7).fill({
+      at: Date.now() / 1000,
       h: [99.99, Date.now() / 1000 + 13350],
-      w: [20, Date.now() / 1000 + 191000],
-      m: [10, Date.now() / 1000 + 13350],
+      w: [60, Date.now() / 1000 + 191000],
+      monthMinutes: 43200,
+      m: [99.8, Date.now() / 1000 + 13350],
     }),
   });
 const AsyncFunction = (async () => {}).constructor,
@@ -79,28 +81,44 @@ global.DrawContext = class {
       assert(rendered.includes("in 2d 5h"));
       assert(rendered.includes("in 3h"));
     }
+    if (f !== "empty") {
+      assert(rendered.includes("60%⁻"));
+      assert(rendered.includes("99.8%⁺"));
+    }
     console.log(f, "pass", rendered.length);
   }
 })();
 
-// Exercise the widget's color thresholds with a fixed sample time.
+// Fix the sample time so stale data cannot change the projection.
 const sample = 1700000000;
-const tint = new Function(
+const style = new Function(
   "now", "mint", "amber", "red",
-  code.slice(code.indexOf("function tint("), code.indexOf("const columns")) +
-    "\nreturn tint;"
+  code.slice(code.indexOf("function usageStyle("), code.indexOf("const columns")) +
+    "\nreturn usageStyle;"
 )(sample + 60, "green", "yellow", "red");
-for (const [used, remaining, expected] of [
-  [42, 9000, "green"],
-  [42.5, 9000, "yellow"],
-  [50, 9000, "red"],
-  [1, 17999, "green"],
-  [70, 0, "yellow"],
-  [90, 30, "red"],
+
+for (const [projected, col, mark] of [
+  [79.99, "green", ""],
+  [80, "yellow", "⁻"],
+  [99.99, "yellow", "⁻"],
+  [100, "yellow", ""],
+  [100.01, "yellow", "⁺"],
+  [120, "yellow", "⁺"],
+  [120.01, "red", ""],
 ]) {
-  assert.strictEqual(tint({ at: sample, h: [used, sample + remaining] }, "h"), expected);
+  for (const [key, minutes] of [["h", 300], ["w", 10080], ["m", 44640]]) {
+    const row = { at: sample, monthMinutes: 44640, [key]: [projected / 2, sample + minutes * 30] };
+    assert.deepStrictEqual(style(row, key), { col, mark });
+  }
 }
-assert.strictEqual(tint({ at: sample, w: [75, null] }, "w"), "yellow");
+for (const [used, reset, col] of [
+  [1, sample + 17999, "green"],
+  [70, sample, "yellow"],
+  [90, sample + 30, "red"],
+  [75, null, "yellow"],
+]) {
+  assert.deepStrictEqual(style({ at: sample, h: [used, reset] }, "h"), { col, mark: "" });
+}
 const monthly = { at: sample, m: [70, sample + 3600] };
-assert.strictEqual(tint(monthly, "m"), "yellow");
-assert.strictEqual(tint({ ...monthly, monthMinutes: 44640 }, "m"), "green");
+assert.deepStrictEqual(style(monthly, "m"), { col: "yellow", mark: "" });
+assert.strictEqual(style({ ...monthly, monthMinutes: 44640 }, "m").col, "green");
